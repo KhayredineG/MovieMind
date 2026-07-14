@@ -1,7 +1,22 @@
 const API_BASE = "https://api.themoviedb.org/3";
 const IMAGE_BASE = "https://image.tmdb.org/t/p";
 
-export const TOKEN = import.meta.env.VITE_TMDB_TOKEN;
+const V4_TOKEN = import.meta.env.TMDB_API_KEY || import.meta.env.VITE_TMDB_TOKEN || "";
+const V3_KEY = import.meta.env.TMDB_V3_KEY || "5764ac0d078a374f5f157ecf4d67ab73";
+
+type Auth = { type: "v4"; token: string } | { type: "v3"; key: string };
+
+function resolveAuth(): Auth {
+  if (V4_TOKEN && V4_TOKEN.startsWith("eyJ")) {
+    return { type: "v4", token: V4_TOKEN };
+  }
+  if (V4_TOKEN) {
+    return { type: "v3", key: V4_TOKEN };
+  }
+  return { type: "v3", key: V3_KEY };
+}
+
+export const USING_V4 = resolveAuth().type === "v4";
 
 function imageUrl(path: string | null | undefined, size: string): string {
   if (!path) return "";
@@ -9,29 +24,27 @@ function imageUrl(path: string | null | undefined, size: string): string {
 }
 
 async function tmdbFetch<T>(path: string, params: Record<string, string> = {}): Promise<T> {
-  if (!TOKEN) {
-    throw new Error(
-      "Missing TMDB token. Set VITE_TMDB_TOKEN in your .env file or hosting provider.",
-    );
-  }
-
+  const auth = resolveAuth();
   const url = new URL(`${API_BASE}${path}`);
   url.searchParams.set("language", params.language ?? "en-US");
+  if (auth.type === "v3") {
+    url.searchParams.set("api_key", auth.key);
+  }
   for (const [key, value] of Object.entries(params)) {
     if (key === "language") continue;
     url.searchParams.set(key, value);
   }
 
-  const response = await fetch(url.toString(), {
-    headers: {
-      Authorization: `Bearer ${TOKEN}`,
-      accept: "application/json",
-    },
-  });
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (auth.type === "v4") {
+    headers.Authorization = `Bearer ${auth.token}`;
+  }
+
+  const response = await fetch(url.toString(), { headers });
 
   if (!response.ok) {
     if (response.status === 401) {
-      throw new Error("TMDB rejected the token. Check that VITE_TMDB_TOKEN is valid.");
+      throw new Error("TMDB rejected the credentials. Check your API key or token.");
     }
     throw new Error(`TMDB request failed (${response.status}).`);
   }

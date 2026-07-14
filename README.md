@@ -13,7 +13,7 @@ The recommendation is a real TMDB text search (TMDB has no "mood" endpoint), and
 
 ## Environment setup
 
-The app reads a TMDB **v4 Read Access Token** from `VITE_TMDB_TOKEN`.
+The app reads a TMDB **v4 Read Access Token** from `TMDB_API_KEY` (with `VITE_TMDB_TOKEN` as a fallback for local dev).
 
 1. Copy the example file:
    ```bash
@@ -21,10 +21,10 @@ The app reads a TMDB **v4 Read Access Token** from `VITE_TMDB_TOKEN`.
    ```
 2. Paste your TMDB v4 Read Access Token into `.env`:
    ```
-   VITE_TMDB_TOKEN=your_token_here
+   TMDB_API_KEY=your_token_here
    ```
 
-On Vercel (or any host), set the same variable name `VITE_TMDB_TOKEN` in the project's environment settings. The token is exposed to the browser (standard for a static TMDB demo), so use a **read-only** token.
+On Vercel (or any host), set the variable name `TMDB_API_KEY` in the project's environment settings (the `TMDB_` prefix is exposed to the client via Vite's `envPrefix`). The token is exposed to the browser (standard for a static TMDB demo), so use a **read-only** token.
 
 ## Scripts
 
