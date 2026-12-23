@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "benchmark": "node scripts/benchmark.mjs",
+    "build:docs": "node scripts/build_docs.mjs",
     "test:api": "node --test tests/*.test.mjs"
   },
   "dependencies": {

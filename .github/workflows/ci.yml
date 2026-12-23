@@ -19,8 +19,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: npm ci
-      - name: Build frontend
-        run: npm run build
+      - name: Build frontend + Pages demo
+        run: |
+          npm run build
+          npm run build:docs
       - name: API + recommender tests
         run: npm run test:api
       - name: Latency benchmark

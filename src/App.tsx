@@ -74,21 +74,11 @@ export default function App() {
     let cancelled = false;
     (async () => {
       try {
-        const [genres, popular, model] = await Promise.all([
-          getGenres(),
-          getPopularMovies(),
-          fetchModelPicks("smart, character-driven drama").catch(() => null),
-        ]);
+        const [genres, popular] = await Promise.all([getGenres(), getPopularMovies()]);
         if (cancelled) return;
         const map = new Map(genres.map((genre) => [genre.id, genre.name]));
         setGenreMap(map);
         setRecommendations(popular.map((movie) => toMovie(movie, map)).filter((movie) => movie.image));
-        if (model) {
-          setModelPicks(model.results);
-          setModelError(null);
-        } else {
-          setModelError("The similarity API is unavailable right now.");
-        }
         setError(null);
       } catch (err) {
         if (cancelled) return;
@@ -97,6 +87,23 @@ export default function App() {
         if (!cancelled) setLoading(false);
       }
     })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchModelPicks("smart, character-driven drama")
+      .then((model) => {
+        if (!cancelled) {
+          setModelPicks(model.results);
+          setModelError(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setModelError("The similarity model is unavailable right now.");
+      });
     return () => {
       cancelled = true;
     };
@@ -128,23 +135,25 @@ export default function App() {
     setActivePrompt(prompt);
     scrollToResults();
     try {
-      const map = await ensureGenres();
-      const [results, model] = await Promise.all([
-        searchMovies(prompt),
+      const [map, model] = await Promise.all([
+        ensureGenres().catch(() => new Map<number, string>()),
         fetchModelPicks(prompt).catch(() => null),
       ]);
-      const mapped = results
-        .map((movie) => toMovie(movie, map))
-        .filter((movie) => movie.image);
-      setRecommendations(mapped.slice(0, 8));
       if (model) {
         setModelPicks(model.results);
         setModelPrompt(prompt);
         setModelError(null);
       } else {
-        setModelError("The similarity API is unavailable right now.");
+        setModelError("The similarity model is unavailable right now.");
       }
-      setError(null);
+      try {
+        const results = await searchMovies(prompt);
+        setRecommendations(results.map((movie) => toMovie(movie, map)).filter((movie) => movie.image));
+        setError(null);
+      } catch (err) {
+        setRecommendations([]);
+        setError(err instanceof Error ? err.message : "TMDB search failed.");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed.");
     } finally {
@@ -477,7 +486,7 @@ export default function App() {
               >
                 <div className="model-card-top">
                   <span className="model-rank">0{index + 1}</span>
-                  <span className="model-similarity">{Math.round(pick.similarity * 100)}% cosine</span>
+                  <span className="model-similarity">cosine {pick.similarity.toFixed(3)}</span>
                 </div>
                 <h3>{pick.title}</h3>
                 <p className="model-meta">
