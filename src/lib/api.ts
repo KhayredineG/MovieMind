@@ -18,6 +18,9 @@ export type ModelResponse = {
   results: ModelPick[];
 };
 
+const STATIC_HOST = typeof window !== "undefined" && window.location.hostname.endsWith("github.io");
+let apiAvailable: boolean | null = null;
+
 let browserIndexPromise: Promise<unknown> | null = null;
 
 async function recommendInBrowser(params: { query?: string; title?: string; mode: string; limit: number }): Promise<ModelResponse> {
@@ -41,16 +44,22 @@ async function recommendInBrowser(params: { query?: string; title?: string; mode
 }
 
 async function getModelResponse(params: { query?: string; title?: string; mode: string; limit: number }): Promise<ModelResponse> {
-  const qs = new URLSearchParams();
-  if (params.query) qs.set("query", params.query);
-  if (params.title) qs.set("title", params.title);
-  qs.set("mode", params.mode);
-  qs.set("limit", String(params.limit));
-  try {
-    const response = await fetch(`api/recommend?${qs.toString()}`);
-    if (response.ok) return (await response.json()) as ModelResponse;
-  } catch {
-    // fall through to browser-side model (GitHub Pages / static hosting)
+  if (!STATIC_HOST && apiAvailable !== false) {
+    const qs = new URLSearchParams();
+    if (params.query) qs.set("query", params.query);
+    if (params.title) qs.set("title", params.title);
+    qs.set("mode", params.mode);
+    qs.set("limit", String(params.limit));
+    try {
+      const response = await fetch(`api/recommend?${qs.toString()}`);
+      if (response.ok) {
+        apiAvailable = true;
+        return (await response.json()) as ModelResponse;
+      }
+      apiAvailable = false;
+    } catch {
+      apiAvailable = false;
+    }
   }
   return recommendInBrowser(params);
 }

@@ -1,11 +1,27 @@
 # MovieMind — Content-Based Recommendation Engine & REST API
 
 [![CI](https://github.com/KhayredineG/MovieMind/actions/workflows/ci.yml/badge.svg)](https://github.com/KhayredineG/MovieMind/actions/workflows/ci.yml)
-[![Live demo](https://img.shields.io/badge/live-Vercel%20demo-0a3871)](https://movie-mind-sandy.vercel.app/)
+[![Live demo](https://img.shields.io/badge/live-GitHub%20Pages-0a3871)](https://khayredineg.github.io/MovieMind/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 A React + Tailwind movie discovery app backed by a **real TF-IDF cosine-similarity recommendation engine** over the MovieLens ml-latest-small catalog, served through an Express REST API (also deployed as a Vercel serverless function), with optional live TMDB enrichment.
 
 **[Try the live demo →](https://khayredineg.github.io/MovieMind/)**
+
+## Architecture
+
+```mermaid
+flowchart LR
+    ML[MovieLens ml-latest-small] -->|TF-IDF, L2 normalize| IDX[data/index.json<br/>9,742 vectors + IDF + prior]
+    IDX --> CORE[server/recommender-core.mjs<br/>cosine + hybrid scoring]
+    CORE --> EXP[server/index.mjs<br/>Express REST API]
+    CORE --> VERC[api/recommend.mjs<br/>Vercel serverless]
+    CORE --> PAGES[GitHub Pages demo<br/>same module in-browser]
+    EXP --> UI[React 19 + Tailwind 4<br/>Model picks]
+    VERC --> UI
+    PAGES --> UI
+    TMDB[TMDB API optional] -->|posters & search| UI
+```
 
 ## What it actually does
 
@@ -15,7 +31,7 @@ A React + Tailwind movie discovery app backed by a **real TF-IDF cosine-similari
   - `mode=similar` (default for `?title=`): pure L2-normalized cosine similarity for "more films like this one".
 - `api/recommend.mjs` exposes the same recommender as a **Vercel serverless function** so the live demo's `/api/recommend` works without a separate server.
 - `src/App.tsx` displays **Model picks** (raw cosine score, matched terms, MovieLens rating) alongside optional live TMDB popular/search results and a `localStorage` watchlist.
-- The GitHub Pages demo runs the **same `scoreRecommendations` module in the browser** (loading `docs/data/index.json`) when no `/api/recommend` server is present; on Vercel the request hits `api/recommend.mjs` instead.
+- The GitHub Pages demo runs the **same `scoreRecommendations` module in the browser** (loading `./data/index.json`) with no API server required — built by `.github/workflows/pages.yml` from `dist/` + `data/index.json` so generated artifacts are never committed. On Vercel the request hits `api/recommend.mjs` instead. TMDB posters are optional; when no `TMDB_API_KEY` is set the UI shows a clean model-only state rather than an error.
 
 ## Measured results
 

@@ -21,6 +21,13 @@ const HERO_IMAGE =
 
 const SAVED_KEY = "moviemind:saved";
 
+const HAS_TMDB = Boolean(
+  import.meta.env.TMDB_API_KEY ||
+    import.meta.env.VITE_TMDB_TOKEN ||
+    import.meta.env.TMDB_V3_KEY ||
+    import.meta.env.VITE_TMDB_KEY,
+);
+
 const examplePrompts = [
   "Smart sci-fi, not too bleak",
   "A quiet film for a rainy night",
@@ -71,6 +78,10 @@ export default function App() {
   }, [savedMovies]);
 
   useEffect(() => {
+    if (!HAS_TMDB) {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
@@ -135,10 +146,7 @@ export default function App() {
     setActivePrompt(prompt);
     scrollToResults();
     try {
-      const [map, model] = await Promise.all([
-        ensureGenres().catch(() => new Map<number, string>()),
-        fetchModelPicks(prompt).catch(() => null),
-      ]);
+      const model = await fetchModelPicks(prompt).catch(() => null);
       if (model) {
         setModelPicks(model.results);
         setModelPrompt(prompt);
@@ -146,13 +154,19 @@ export default function App() {
       } else {
         setModelError("The similarity model is unavailable right now.");
       }
-      try {
-        const results = await searchMovies(prompt);
-        setRecommendations(results.map((movie) => toMovie(movie, map)).filter((movie) => movie.image));
-        setError(null);
-      } catch (err) {
+      if (!HAS_TMDB) {
         setRecommendations([]);
-        setError(err instanceof Error ? err.message : "TMDB search failed.");
+        setError(null);
+      } else {
+        try {
+          const map = await ensureGenres();
+          const results = await searchMovies(prompt);
+          setRecommendations(results.map((movie) => toMovie(movie, map)).filter((movie) => movie.image));
+          setError(null);
+        } catch (err) {
+          setRecommendations([]);
+          setError(err instanceof Error ? err.message : "TMDB search failed.");
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed.");
@@ -319,17 +333,35 @@ export default function App() {
           <p className="section-copy">
             {error
               ? error
-              : listMode
-                ? savedMovies.length > 0
-                  ? "The films you wanted to remember, all in one place."
-                  : "Your list is waiting for its first great film."
-                : activePrompt
-                  ? `Our read on: "${activePrompt}"`
-                  : "A fresh selection of films chosen for their story, atmosphere, and ability to stay with you."}
+              : !HAS_TMDB && !listMode
+                ? "Live TMDB posters are optional. Add TMDB_API_KEY to enable them — the cosine-similarity engine below works offline."
+                : listMode
+                  ? savedMovies.length > 0
+                    ? "The films you wanted to remember, all in one place."
+                    : "Your list is waiting for its first great film."
+                  : activePrompt
+                    ? `Our read on: "${activePrompt}"`
+                    : "A fresh selection of films chosen for their story, atmosphere, and ability to stay with you."}
           </p>
         </div>
 
-        {error ? (
+        {!HAS_TMDB && !listMode && !error ? (
+          <div className="tmdb-notice">
+            <Sparkles size={26} strokeWidth={1.4} aria-hidden="true" />
+            <h3>Model-powered discovery, no API key needed</h3>
+            <p>
+              Describe a mood above to re-rank 9,742 MovieLens films with TF-IDF cosine similarity.
+              Set <code>TMDB_API_KEY</code> to add live posters and TMDB search.
+            </p>
+            <button
+              type="button"
+              className="text-link-button"
+              onClick={() => document.getElementById("model-picks")?.scrollIntoView({ behavior: "smooth" })}
+            >
+              See model picks <ArrowRight size={16} />
+            </button>
+          </div>
+        ) : error ? (
           <div className="empty-list">
             <X size={28} strokeWidth={1.4} />
             <h3>We hit a snag</h3>
