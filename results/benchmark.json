@@ -1,0 +1,13 @@
+{
+  "measured_at": "2026-12-23T14:23:45.643Z",
+  "requests": 200,
+  "errors": 0,
+  "endpoint": "GET /api/recommend (Express, local loopback)",
+  "latency_ms": {
+    "min": 17.059,
+    "p50": 22.706,
+    "p95": 37.428,
+    "p99": 80.119,
+    "max": 227.916
+  }
+}

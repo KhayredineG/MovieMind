@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { getGenres, getMovieDetails, getPopularMovies, searchMovies } from "./lib/tmdb";
 import { toMovie, toMovieFromDetails, type Movie } from "./lib/movies";
+import { fetchModelPicks, type ModelPick } from "./lib/api";
 
 const HERO_IMAGE =
   "https://images.pexels.com/photos/7991148/pexels-photo-7991148.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=1200&w=2200";
@@ -55,6 +56,9 @@ export default function App() {
   const [listMode, setListMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [genreMap, setGenreMap] = useState<Map<number, string>>(new Map());
+  const [modelPicks, setModelPicks] = useState<ModelPick[]>([]);
+  const [modelPrompt, setModelPrompt] = useState("smart, character-driven drama");
+  const [modelError, setModelError] = useState<string | null>(null);
 
   const savedIds = useMemo(() => new Set(savedMovies.map((movie) => movie.id)), [savedMovies]);
 
@@ -70,11 +74,21 @@ export default function App() {
     let cancelled = false;
     (async () => {
       try {
-        const [genres, popular] = await Promise.all([getGenres(), getPopularMovies()]);
+        const [genres, popular, model] = await Promise.all([
+          getGenres(),
+          getPopularMovies(),
+          fetchModelPicks("smart, character-driven drama").catch(() => null),
+        ]);
         if (cancelled) return;
         const map = new Map(genres.map((genre) => [genre.id, genre.name]));
         setGenreMap(map);
         setRecommendations(popular.map((movie) => toMovie(movie, map)).filter((movie) => movie.image));
+        if (model) {
+          setModelPicks(model.results);
+          setModelError(null);
+        } else {
+          setModelError("The similarity API is unavailable right now.");
+        }
         setError(null);
       } catch (err) {
         if (cancelled) return;
@@ -115,11 +129,21 @@ export default function App() {
     scrollToResults();
     try {
       const map = await ensureGenres();
-      const results = await searchMovies(prompt);
+      const [results, model] = await Promise.all([
+        searchMovies(prompt),
+        fetchModelPicks(prompt).catch(() => null),
+      ]);
       const mapped = results
         .map((movie) => toMovie(movie, map))
         .filter((movie) => movie.image);
       setRecommendations(mapped.slice(0, 8));
+      if (model) {
+        setModelPicks(model.results);
+        setModelPrompt(prompt);
+        setModelError(null);
+      } else {
+        setModelError("The similarity API is unavailable right now.");
+      }
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed.");
@@ -365,7 +389,7 @@ export default function App() {
                     >
                       <img src={movie.image} alt={`${movie.title} poster`} />
                       <span className="poster-wash" />
-                      <span className="match-score">{movie.match}% match</span>
+                      <span className="match-score">TMDB {movie.rating}/10</span>
                       <span className="poster-play">
                         <Play size={17} fill="currentColor" />
                       </span>
@@ -417,6 +441,57 @@ export default function App() {
         )}
       </section>
 
+      <section className="model-section" id="model-picks">
+        <div className="section-heading">
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true, amount: 0.5 }}
+            transition={{ duration: 0.65 }}
+          >
+            <p className="section-index">02 / COSINE SIMILARITY ENGINE</p>
+            <h2>Model picks</h2>
+          </motion.div>
+          <p className="section-copy">
+            {modelError
+              ? modelError
+              : `TF-IDF + cosine similarity over 9,742 MovieLens films, ranked for "${modelPrompt}". Score blends content similarity (15%) with a popularity/quality prior (85%); similarity % shows the pure cosine value.`}
+          </p>
+        </div>
+        {modelPicks.length > 0 && !modelError && (
+          <motion.div
+            className="model-grid"
+            initial="hidden"
+            whileInView="show"
+            viewport={{ once: true, amount: 0.2 }}
+            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.06 } } }}
+          >
+            {modelPicks.map((pick, index) => (
+              <motion.article
+                className="model-card"
+                key={pick.id}
+                variants={{
+                  hidden: { opacity: 0, y: 18 },
+                  show: { opacity: 1, y: 0, transition: { duration: 0.5 } },
+                }}
+              >
+                <div className="model-card-top">
+                  <span className="model-rank">0{index + 1}</span>
+                  <span className="model-similarity">{Math.round(pick.similarity * 100)}% cosine</span>
+                </div>
+                <h3>{pick.title}</h3>
+                <p className="model-meta">
+                  {pick.year} · {pick.genres.slice(0, 3).join(" / ")} · MovieLens {pick.avgRating.toFixed(1)}/10
+                </p>
+                <p className="model-reason">
+                  <Sparkles size={13} aria-hidden="true" /> {pick.reason}
+                </p>
+              </motion.article>
+            ))}
+          </motion.div>
+        )}
+      </section>
+
       <section className="how-section" id="how-it-works">
         <div className="how-intro">
           <motion.p
@@ -425,7 +500,7 @@ export default function App() {
             whileInView={{ opacity: 1 }}
             viewport={{ once: true }}
           >
-            02 / HOW IT WORKS
+            03 / HOW IT WORKS
           </motion.p>
           <motion.h2
             initial={{ opacity: 0, y: 25 }}
@@ -444,9 +519,9 @@ export default function App() {
         </div>
         <div className="steps-grid">
           {[
-            ["01", "Say it naturally", "Tell us the mood, the company, what you loved before, or what you absolutely do not want."],
-            ["02", "We search the catalog", "MovieMind queries a live film database by the themes, titles, and tones you describe."],
-            ["03", "Meet your match", "Get a focused shortlist with a clear reason each film belongs in your night."],
+            ["01", "Say it naturally", "Describe the mood, a title you loved, or the themes you want tonight."],
+            ["02", "Score with TF-IDF + cosine", "An Express API ranks 9,742 MovieLens films by cosine similarity over genres, titles and tags, blended with a popularity/quality prior."],
+            ["03", "Enrich with TMDB", "Live TMDB search adds posters and metadata, while model picks explain which features matched."],
           ].map(([number, title, copy], index) => (
             <motion.div
               className="step-item"
@@ -537,7 +612,7 @@ export default function App() {
               </div>
               <div className="modal-copy">
                 <p className="modal-match">
-                  <Sparkles size={14} /> {selectedMovie.match}% taste match
+                  <Sparkles size={14} /> TMDB rating {selectedMovie.rating}/10
                 </p>
                 <h2 id="movie-modal-title">{selectedMovie.title}</h2>
                 <div className="movie-meta">

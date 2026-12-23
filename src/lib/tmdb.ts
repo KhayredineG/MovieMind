@@ -2,9 +2,9 @@ const API_BASE = "https://api.themoviedb.org/3";
 const IMAGE_BASE = "https://image.tmdb.org/t/p";
 
 const V4_TOKEN = import.meta.env.TMDB_API_KEY || import.meta.env.VITE_TMDB_TOKEN || "";
-const V3_KEY = import.meta.env.TMDB_V3_KEY || "5764ac0d078a374f5f157ecf4d67ab73";
+const V3_KEY = import.meta.env.TMDB_V3_KEY || import.meta.env.VITE_TMDB_KEY || "";
 
-type Auth = { type: "v4"; token: string } | { type: "v3"; key: string };
+type Auth = { type: "v4"; token: string } | { type: "v3"; key: string } | { type: "none" };
 
 function resolveAuth(): Auth {
   if (V4_TOKEN && V4_TOKEN.startsWith("eyJ")) {
@@ -13,7 +13,10 @@ function resolveAuth(): Auth {
   if (V4_TOKEN) {
     return { type: "v3", key: V4_TOKEN };
   }
-  return { type: "v3", key: V3_KEY };
+  if (V3_KEY) {
+    return { type: "v3", key: V3_KEY };
+  }
+  return { type: "none" };
 }
 
 export const USING_V4 = resolveAuth().type === "v4";
@@ -25,6 +28,9 @@ function imageUrl(path: string | null | undefined, size: string): string {
 
 async function tmdbFetch<T>(path: string, params: Record<string, string> = {}): Promise<T> {
   const auth = resolveAuth();
+  if (auth.type === "none") {
+    throw new Error("TMDB credentials not configured. Model picks still work without TMDB.");
+  }
   const url = new URL(`${API_BASE}${path}`);
   url.searchParams.set("language", params.language ?? "en-US");
   if (auth.type === "v3") {

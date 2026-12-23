@@ -1,15 +1,19 @@
 {
-  "name": "react-vite-tailwind",
+  "name": "moviemind",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:api": "node server/index.mjs",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "benchmark": "node scripts/benchmark.mjs",
+    "test:api": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
+    "express": "^4.21.2",
     "lucide-react": "^1.24.0",
     "motion": "^12.42.2",
     "react": "19.2.6",
