@@ -464,7 +464,7 @@ export default function App() {
           <p className="section-copy">
             {modelError
               ? modelError
-              : `TF-IDF + cosine similarity over 9,742 MovieLens films, ranked for "${modelPrompt}". Score blends content similarity (15%) with a popularity/quality prior (85%); similarity % shows the pure cosine value.`}
+              : `TF-IDF + cosine similarity over 9,742 MovieLens films, ranked for "${modelPrompt}". Score blends content similarity (15%) with a popularity/quality prior (85%); the raw cosine score is shown per film (low values are expected for mood queries).`}
           </p>
         </div>
         {modelPicks.length > 0 && !modelError && (
