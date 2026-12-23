@@ -23,7 +23,7 @@ let browserIndexPromise: Promise<unknown> | null = null;
 async function recommendInBrowser(params: { query?: string; title?: string; mode: string; limit: number }): Promise<ModelResponse> {
   if (!browserIndexPromise) {
     browserIndexPromise = Promise.all([
-      fetch("/data/index.json").then((r) => {
+      fetch("./data/index.json").then((r) => {
         if (!r.ok) throw new Error("Index unavailable");
         return r.json();
       }),
@@ -47,7 +47,7 @@ async function getModelResponse(params: { query?: string; title?: string; mode: 
   qs.set("mode", params.mode);
   qs.set("limit", String(params.limit));
   try {
-    const response = await fetch(`/api/recommend?${qs.toString()}`);
+    const response = await fetch(`api/recommend?${qs.toString()}`);
     if (response.ok) return (await response.json()) as ModelResponse;
   } catch {
     // fall through to browser-side model (GitHub Pages / static hosting)
